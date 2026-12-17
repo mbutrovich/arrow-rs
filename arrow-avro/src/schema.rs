@@ -158,7 +158,7 @@ pub(crate) struct Type<'a> {
 ///
 /// This represents the different shapes of Avro schemas as defined in the specification.
 /// See <https://avro.apache.org/docs/1.11.1/specification/#schemas> for more details.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub(crate) enum Schema<'a> {
     /// A direct type name (primitive or reference)
@@ -324,6 +324,200 @@ pub(crate) struct Fixed<'a> {
     /// Additional attributes for this fixed type
     #[serde(flatten)]
     pub(crate) attributes: Attributes<'a>,
+}
+
+// `Schema` is deserialized by hand instead of with `#[serde(untagged)]`, which
+// buffers every JSON node and tries each variant in turn, building an error for
+// each one it rejects. An object is resolved by its `type` key: keys before it
+// are held as raw JSON and read once the variant is known.
+impl<'de: 'a, 'a> Deserialize<'de> for Schema<'a> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(SchemaVisitor(std::marker::PhantomData))
+    }
+}
+
+struct SchemaVisitor<'a>(std::marker::PhantomData<&'a ()>);
+
+fn type_name(name: &str) -> TypeName<'_> {
+    let primitive = match name {
+        "null" => PrimitiveType::Null,
+        "boolean" => PrimitiveType::Boolean,
+        "int" => PrimitiveType::Int,
+        "long" => PrimitiveType::Long,
+        "float" => PrimitiveType::Float,
+        "double" => PrimitiveType::Double,
+        "bytes" => PrimitiveType::Bytes,
+        "string" => PrimitiveType::String,
+        _ => return TypeName::Ref(name),
+    };
+    TypeName::Primitive(primitive)
+}
+
+impl<'de: 'a, 'a> serde::de::Visitor<'de> for SchemaVisitor<'a> {
+    type Value = Schema<'a>;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("an Avro schema")
+    }
+
+    fn visit_borrowed_str<E: serde::de::Error>(self, v: &'de str) -> Result<Self::Value, E> {
+        Ok(Schema::TypeName(type_name(v)))
+    }
+
+    fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+        // A name that isn't borrowed from the input can't be a `Ref`.
+        match type_name(v) {
+            TypeName::Primitive(p) => Ok(Schema::TypeName(TypeName::Primitive(p))),
+            TypeName::Ref(_) => Err(E::invalid_type(serde::de::Unexpected::Str(v), &self)),
+        }
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut branches = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        while let Some(branch) = seq.next_element()? {
+            branches.push(branch);
+        }
+        Ok(Schema::Union(branches))
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut object = SchemaObject::default();
+        let mut pending: Vec<(&'de str, &'de serde_json::value::RawValue)> = Vec::new();
+        while let Some(key) = map.next_key::<&'de str>()? {
+            if key == "type" {
+                let name: &'de str = map.next_value()?;
+                object.kind = Some(name);
+                for (key, raw) in std::mem::take(&mut pending) {
+                    object
+                        .set(name, key, &mut RawSource(raw))
+                        .map_err(serde::de::Error::custom)?;
+                }
+            } else if let Some(name) = object.kind {
+                object.set(name, key, &mut MapSource(&mut map))?;
+            } else {
+                pending.push((key, map.next_value()?));
+            }
+        }
+        object.build().map_err(serde::de::Error::custom)
+    }
+}
+
+/// A source for the value of the key being read, from the map being parsed or
+/// from raw JSON held until the object's `type` was known.
+trait ValueSource<'de> {
+    type Error: serde::de::Error;
+    fn value<T: Deserialize<'de>>(&mut self) -> Result<T, Self::Error>;
+}
+
+struct MapSource<'m, A>(&'m mut A);
+
+impl<'de, A: serde::de::MapAccess<'de>> ValueSource<'de> for MapSource<'_, A> {
+    type Error = A::Error;
+    fn value<T: Deserialize<'de>>(&mut self) -> Result<T, A::Error> {
+        self.0.next_value()
+    }
+}
+
+struct RawSource<'de>(&'de serde_json::value::RawValue);
+
+impl<'de> ValueSource<'de> for RawSource<'de> {
+    type Error = serde_json::Error;
+    fn value<T: Deserialize<'de>>(&mut self) -> Result<T, serde_json::Error> {
+        serde_json::from_str(self.0.get())
+    }
+}
+
+/// The keys of a JSON object schema, read into the fields its `type` uses.
+#[derive(Default)]
+struct SchemaObject<'a> {
+    kind: Option<&'a str>,
+    name: Option<&'a str>,
+    namespace: Option<&'a str>,
+    doc: Option<Cow<'a, str>>,
+    aliases: Vec<&'a str>,
+    fields: Option<Vec<Field<'a>>>,
+    symbols: Option<Vec<&'a str>>,
+    enum_default: Option<&'a str>,
+    items: Option<Box<Schema<'a>>>,
+    values: Option<Box<Schema<'a>>>,
+    size: Option<usize>,
+    attributes: Attributes<'a>,
+}
+
+impl<'a> SchemaObject<'a> {
+    /// Reads `key` into the field that a schema of type `kind` stores it in, or
+    /// into the additional attributes.
+    fn set<'de: 'a, S: ValueSource<'de>>(
+        &mut self,
+        kind: &str,
+        key: &'de str,
+        source: &mut S,
+    ) -> Result<(), S::Error> {
+        let named = matches!(kind, "record" | "enum" | "fixed");
+        match (kind, key) {
+            (_, "name") if named => self.name = Some(source.value()?),
+            (_, "namespace") if named => self.namespace = source.value()?,
+            (_, "aliases") if named => self.aliases = source.value()?,
+            ("record" | "enum", "doc") => self.doc = source.value()?,
+            ("record", "fields") => self.fields = Some(source.value()?),
+            ("enum", "symbols") => self.symbols = Some(source.value()?),
+            ("enum", "default") => self.enum_default = source.value()?,
+            ("array", "items") => self.items = Some(source.value()?),
+            ("map", "values") => self.values = Some(source.value()?),
+            ("fixed", "size") => self.size = Some(source.value()?),
+            (_, "logicalType") => self.attributes.logical_type = source.value()?,
+            _ => {
+                self.attributes.additional.insert(key, source.value()?);
+            }
+        }
+        Ok(())
+    }
+
+    fn build(self) -> Result<Schema<'a>, String> {
+        let kind = self.kind.ok_or("missing field `type`")?;
+        let missing = |field: &str| format!("missing field `{field}` in {kind} schema");
+        let complex = match kind {
+            "record" => ComplexType::Record(Record {
+                name: self.name.ok_or_else(|| missing("name"))?,
+                namespace: self.namespace,
+                doc: self.doc,
+                aliases: self.aliases,
+                fields: self.fields.ok_or_else(|| missing("fields"))?,
+                attributes: self.attributes,
+            }),
+            "enum" => ComplexType::Enum(Enum {
+                name: self.name.ok_or_else(|| missing("name"))?,
+                namespace: self.namespace,
+                doc: self.doc,
+                aliases: self.aliases,
+                symbols: self.symbols.ok_or_else(|| missing("symbols"))?,
+                default: self.enum_default,
+                attributes: self.attributes,
+            }),
+            "array" => ComplexType::Array(Array {
+                items: self.items.ok_or_else(|| missing("items"))?,
+                attributes: self.attributes,
+            }),
+            "map" => ComplexType::Map(Map {
+                values: self.values.ok_or_else(|| missing("values"))?,
+                attributes: self.attributes,
+            }),
+            "fixed" => ComplexType::Fixed(Fixed {
+                name: self.name.ok_or_else(|| missing("name"))?,
+                namespace: self.namespace,
+                aliases: self.aliases,
+                size: self.size.ok_or_else(|| missing("size"))?,
+                attributes: self.attributes,
+            }),
+            other => {
+                return Ok(Schema::Type(Type {
+                    r#type: type_name(other),
+                    attributes: self.attributes,
+                }));
+            }
+        };
+        Ok(Schema::Complex(complex))
+    }
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Default)]

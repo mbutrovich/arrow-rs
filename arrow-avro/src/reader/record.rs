@@ -329,115 +329,70 @@ impl Decoder {
             _ => None,
         };
         let decoder = match (data_type.codec(), promotion) {
-            (Codec::Int64, Some(Promotion::IntToLong)) => {
-                Self::Int32ToInt64(Vec::with_capacity(DEFAULT_CAPACITY))
+            (Codec::Int64, Some(Promotion::IntToLong)) => Self::Int32ToInt64(Vec::new()),
+            (Codec::Float32, Some(Promotion::IntToFloat)) => Self::Int32ToFloat32(Vec::new()),
+            (Codec::Float64, Some(Promotion::IntToDouble)) => Self::Int32ToFloat64(Vec::new()),
+            (Codec::Float32, Some(Promotion::LongToFloat)) => Self::Int64ToFloat32(Vec::new()),
+            (Codec::Float64, Some(Promotion::LongToDouble)) => Self::Int64ToFloat64(Vec::new()),
+            (Codec::Float64, Some(Promotion::FloatToDouble)) => Self::Float32ToFloat64(Vec::new()),
+            (Codec::Utf8 | Codec::Utf8View, Some(Promotion::BytesToString)) => {
+                Self::BytesToString(OffsetBufferBuilder::new(0), Vec::new())
             }
-            (Codec::Float32, Some(Promotion::IntToFloat)) => {
-                Self::Int32ToFloat32(Vec::with_capacity(DEFAULT_CAPACITY))
+            (Codec::Binary, Some(Promotion::StringToBytes)) => {
+                Self::StringToBytes(OffsetBufferBuilder::new(0), Vec::new())
             }
-            (Codec::Float64, Some(Promotion::IntToDouble)) => {
-                Self::Int32ToFloat64(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::Float32, Some(Promotion::LongToFloat)) => {
-                Self::Int64ToFloat32(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::Float64, Some(Promotion::LongToDouble)) => {
-                Self::Int64ToFloat64(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::Float64, Some(Promotion::FloatToDouble)) => {
-                Self::Float32ToFloat64(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::Utf8 | Codec::Utf8View, Some(Promotion::BytesToString)) => Self::BytesToString(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
-            (Codec::Binary, Some(Promotion::StringToBytes)) => Self::StringToBytes(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
             (Codec::Null, _) => Self::Null(0),
             (Codec::Boolean, _) => Self::Boolean(BooleanBufferBuilder::new(DEFAULT_CAPACITY)),
-            (Codec::Int32, _) => Self::Int32(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::Int64, _) => Self::Int64(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::Float32, _) => Self::Float32(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::Float64, _) => Self::Float64(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::Binary, _) => Self::Binary(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
-            (Codec::Utf8, _) => Self::String(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
-            (Codec::Utf8View, _) => Self::StringView(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
-            (Codec::Date32, _) => Self::Date32(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::TimeMillis, _) => Self::TimeMillis(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::TimeMicros, _) => Self::TimeMicros(Vec::with_capacity(DEFAULT_CAPACITY)),
-            (Codec::TimestampMillis(tz), _) => {
-                Self::TimestampMillis(*tz, Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::TimestampMicros(tz), _) => {
-                Self::TimestampMicros(*tz, Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::TimestampNanos(tz), _) => {
-                Self::TimestampNanos(*tz, Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::Int32, _) => Self::Int32(Vec::new()),
+            (Codec::Int64, _) => Self::Int64(Vec::new()),
+            (Codec::Float32, _) => Self::Float32(Vec::new()),
+            (Codec::Float64, _) => Self::Float64(Vec::new()),
+            (Codec::Binary, _) => Self::Binary(OffsetBufferBuilder::new(0), Vec::new()),
+            (Codec::Utf8, _) => Self::String(OffsetBufferBuilder::new(0), Vec::new()),
+            (Codec::Utf8View, _) => Self::StringView(OffsetBufferBuilder::new(0), Vec::new()),
+            (Codec::Date32, _) => Self::Date32(Vec::new()),
+            (Codec::TimeMillis, _) => Self::TimeMillis(Vec::new()),
+            (Codec::TimeMicros, _) => Self::TimeMicros(Vec::new()),
+            (Codec::TimestampMillis(tz), _) => Self::TimestampMillis(*tz, Vec::new()),
+            (Codec::TimestampMicros(tz), _) => Self::TimestampMicros(*tz, Vec::new()),
+            (Codec::TimestampNanos(tz), _) => Self::TimestampNanos(*tz, Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::DurationNanos, _) => {
-                Self::DurationNanosecond(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::DurationNanos, _) => Self::DurationNanosecond(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::DurationMicros, _) => {
-                Self::DurationMicrosecond(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::DurationMicros, _) => Self::DurationMicrosecond(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::DurationMillis, _) => {
-                Self::DurationMillisecond(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::DurationMillis, _) => Self::DurationMillisecond(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::DurationSeconds, _) => {
-                Self::DurationSecond(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::DurationSeconds, _) => Self::DurationSecond(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::Int8, _) => Self::Int8(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Int8, _) => Self::Int8(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::Int16, _) => Self::Int16(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Int16, _) => Self::Int16(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::UInt8, _) => Self::UInt8(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::UInt8, _) => Self::UInt8(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::UInt16, _) => Self::UInt16(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::UInt16, _) => Self::UInt16(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::UInt32, _) => Self::UInt32(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::UInt32, _) => Self::UInt32(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::UInt64, _) => Self::UInt64(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::UInt64, _) => Self::UInt64(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::Float16, _) => Self::Float16(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Float16, _) => Self::Float16(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::Date64, _) => Self::Date64(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Date64, _) => Self::Date64(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::TimeNanos, _) => Self::TimeNanos(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::TimeNanos, _) => Self::TimeNanos(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::Time32Secs, _) => Self::Time32Secs(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Time32Secs, _) => Self::Time32Secs(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::TimestampSecs(is_utc), _) => {
-                Self::TimestampSecs(*is_utc, Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::TimestampSecs(is_utc), _) => Self::TimestampSecs(*is_utc, Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::IntervalYearMonth, _) => {
-                Self::IntervalYearMonth(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::IntervalYearMonth, _) => Self::IntervalYearMonth(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::IntervalMonthDayNano, _) => {
-                Self::IntervalMonthDayNano(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
+            (Codec::IntervalMonthDayNano, _) => Self::IntervalMonthDayNano(Vec::new()),
             #[cfg(feature = "avro_custom_types")]
-            (Codec::IntervalDayTime, _) => {
-                Self::IntervalDayTime(Vec::with_capacity(DEFAULT_CAPACITY))
-            }
-            (Codec::Fixed(sz), _) => Self::Fixed(*sz, Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::IntervalDayTime, _) => Self::IntervalDayTime(Vec::new()),
+            (Codec::Fixed(sz), _) => Self::Fixed(*sz, Vec::new()),
             (Codec::Decimal(precision, scale, size), _) => {
                 let p = *precision;
                 let s = *scale;
@@ -446,20 +401,20 @@ impl Decoder {
                 #[cfg(feature = "small_decimals")]
                 {
                     if p <= DECIMAL32_MAX_PRECISION as usize {
-                        let builder = Decimal32Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal32Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal32(p, s, *size, builder)
                     } else if p <= DECIMAL64_MAX_PRECISION as usize {
-                        let builder = Decimal64Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal64Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal64(p, s, *size, builder)
                     } else if p <= DECIMAL128_MAX_PRECISION as usize {
-                        let builder = Decimal128Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal128Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal128(p, s, *size, builder)
                     } else if p <= DECIMAL256_MAX_PRECISION as usize {
-                        let builder = Decimal256Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal256Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal256(p, s, *size, builder)
                     } else {
                         return Err(AvroError::ParseError(format!(
@@ -470,12 +425,12 @@ impl Decoder {
                 #[cfg(not(feature = "small_decimals"))]
                 {
                     if p <= DECIMAL128_MAX_PRECISION as usize {
-                        let builder = Decimal128Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal128Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal128(p, s, *size, builder)
                     } else if p <= DECIMAL256_MAX_PRECISION as usize {
-                        let builder = Decimal256Builder::with_capacity(DEFAULT_CAPACITY)
-                            .with_precision_and_scale(prec, scl)?;
+                        let builder =
+                            Decimal256Builder::new().with_precision_and_scale(prec, scl)?;
                         Self::Decimal256(p, s, *size, builder)
                     } else {
                         return Err(AvroError::ParseError(format!(
@@ -489,7 +444,7 @@ impl Decoder {
                 let decoder = Self::try_new(item)?;
                 Self::Array(
                     Arc::new(item.field_with_name("item")),
-                    OffsetBufferBuilder::new(DEFAULT_CAPACITY),
+                    OffsetBufferBuilder::new(0),
                     Box::new(decoder),
                 )
             }
@@ -500,7 +455,7 @@ impl Decoder {
                     }
                     _ => None,
                 };
-                Self::Enum(Vec::with_capacity(DEFAULT_CAPACITY), symbols.clone(), res)
+                Self::Enum(Vec::new(), symbols.clone(), res)
             }
             (Codec::Struct(fields), _) => {
                 let mut arrow_fields = Vec::with_capacity(fields.len());
@@ -550,13 +505,13 @@ impl Decoder {
                 let val_dec = Self::try_new(child)?;
                 Self::Map(
                     map_field,
-                    OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                    OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                    Vec::with_capacity(DEFAULT_CAPACITY),
+                    OffsetBufferBuilder::new(0),
+                    OffsetBufferBuilder::new(0),
+                    Vec::new(),
                     Box::new(val_dec),
                 )
             }
-            (Codec::Uuid, _) => Self::Uuid(Vec::with_capacity(DEFAULT_CAPACITY)),
+            (Codec::Uuid, _) => Self::Uuid(Vec::new()),
             (Codec::Union(encodings, fields, UnionMode::Dense), _) => {
                 let decoders = encodings
                     .iter()
@@ -2017,8 +1972,8 @@ impl UnionDecoderBranches {
         Self {
             decoders,
             reader_type_codes,
-            type_ids: Vec::with_capacity(DEFAULT_CAPACITY),
-            offsets: Vec::with_capacity(DEFAULT_CAPACITY),
+            type_ids: Vec::new(),
+            offsets: Vec::new(),
             counts: vec![0; branch_len],
         }
     }
@@ -2432,12 +2387,15 @@ fn process_block_items(
 
 #[inline]
 fn flush_values<T>(values: &mut Vec<T>) -> Vec<T> {
-    std::mem::replace(values, Vec::with_capacity(DEFAULT_CAPACITY))
+    // The next batch is usually as long as this one, and a file's last batch
+    // allocates nothing it won't use.
+    let capacity = values.len();
+    std::mem::replace(values, Vec::with_capacity(capacity))
 }
 
 #[inline]
 fn flush_offsets(offsets: &mut OffsetBufferBuilder<i32>) -> OffsetBuffer<i32> {
-    std::mem::replace(offsets, OffsetBufferBuilder::new(DEFAULT_CAPACITY)).finish()
+    std::mem::replace(offsets, OffsetBufferBuilder::new(0)).finish()
 }
 
 #[inline]
@@ -4128,7 +4086,7 @@ mod tests {
         let mapping: Arc<[i32]> = Arc::from(vec![2, 0, 1]);
         let default_index: i32 = -1;
         let mut dec = Decoder::Enum(
-            Vec::with_capacity(DEFAULT_CAPACITY),
+            Vec::new(),
             reader_symbols.clone(),
             Some(EnumResolution {
                 mapping,
@@ -4166,7 +4124,7 @@ mod tests {
         let default_index: i32 = 1;
         let mapping: Arc<[i32]> = Arc::from(vec![0, 1]);
         let mut dec = Decoder::Enum(
-            Vec::with_capacity(DEFAULT_CAPACITY),
+            Vec::new(),
             reader_symbols.clone(),
             Some(EnumResolution {
                 mapping,
@@ -4203,7 +4161,7 @@ mod tests {
         let default_index: i32 = -1; // indicates no default at type-level
         let mapping: Arc<[i32]> = Arc::from(vec![-1]);
         let mut dec = Decoder::Enum(
-            Vec::with_capacity(DEFAULT_CAPACITY),
+            Vec::new(),
             reader_symbols,
             Some(EnumResolution {
                 mapping,
@@ -4233,9 +4191,7 @@ mod tests {
             let enc = match dt {
                 DataType::Int32 => Decoder::Int32(Vec::new()),
                 DataType::Int64 => Decoder::Int64(Vec::new()),
-                DataType::Utf8 => {
-                    Decoder::String(OffsetBufferBuilder::new(DEFAULT_CAPACITY), Vec::new())
-                }
+                DataType::Utf8 => Decoder::String(OffsetBufferBuilder::new(0), Vec::new()),
                 other => panic!("Unsupported test reader field type: {other:?}"),
             };
             encodings.push(enc);
@@ -4637,12 +4593,9 @@ mod tests {
         for (name, dt, nullable) in reader_fields {
             field_refs.push(Arc::new(ArrowField::new(*name, dt.clone(), *nullable)));
             let enc = match dt {
-                DataType::Int32 => Decoder::Int32(Vec::with_capacity(DEFAULT_CAPACITY)),
-                DataType::Int64 => Decoder::Int64(Vec::with_capacity(DEFAULT_CAPACITY)),
-                DataType::Utf8 => Decoder::String(
-                    OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                    Vec::with_capacity(DEFAULT_CAPACITY),
-                ),
+                DataType::Int32 => Decoder::Int32(Vec::new()),
+                DataType::Int64 => Decoder::Int64(Vec::new()),
+                DataType::Utf8 => Decoder::String(OffsetBufferBuilder::new(0), Vec::new()),
                 other => panic!("Unsupported test field type in helper: {other:?}"),
             };
             encodings.push(enc);
@@ -4664,7 +4617,7 @@ mod tests {
     #[cfg(feature = "avro_custom_types")]
     #[test]
     fn test_default_append_custom_integer_range_validation() {
-        let mut d_i8 = Decoder::Int8(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_i8 = Decoder::Int8(Vec::new());
         d_i8.append_default(&AvroLiteral::Int(i8::MIN as i32))
             .unwrap();
         d_i8.append_default(&AvroLiteral::Int(i8::MAX as i32))
@@ -4681,7 +4634,7 @@ mod tests {
         let values_i8 = arr_i8.as_any().downcast_ref::<Int8Array>().unwrap();
         assert_eq!(values_i8.values(), &[i8::MIN, i8::MAX]);
 
-        let mut d_i16 = Decoder::Int16(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_i16 = Decoder::Int16(Vec::new());
         d_i16
             .append_default(&AvroLiteral::Int(i16::MIN as i32))
             .unwrap();
@@ -4700,7 +4653,7 @@ mod tests {
         let values_i16 = arr_i16.as_any().downcast_ref::<Int16Array>().unwrap();
         assert_eq!(values_i16.values(), &[i16::MIN, i16::MAX]);
 
-        let mut d_u8 = Decoder::UInt8(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_u8 = Decoder::UInt8(Vec::new());
         d_u8.append_default(&AvroLiteral::Int(0)).unwrap();
         d_u8.append_default(&AvroLiteral::Int(u8::MAX as i32))
             .unwrap();
@@ -4714,7 +4667,7 @@ mod tests {
         let values_u8 = arr_u8.as_any().downcast_ref::<UInt8Array>().unwrap();
         assert_eq!(values_u8.values(), &[0, u8::MAX]);
 
-        let mut d_u16 = Decoder::UInt16(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_u16 = Decoder::UInt16(Vec::new());
         d_u16.append_default(&AvroLiteral::Int(0)).unwrap();
         d_u16
             .append_default(&AvroLiteral::Int(u16::MAX as i32))
@@ -4729,7 +4682,7 @@ mod tests {
         let values_u16 = arr_u16.as_any().downcast_ref::<UInt16Array>().unwrap();
         assert_eq!(values_u16.values(), &[0, u16::MAX]);
 
-        let mut d_u32 = Decoder::UInt32(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_u32 = Decoder::UInt32(Vec::new());
         d_u32.append_default(&AvroLiteral::Long(0)).unwrap();
         d_u32
             .append_default(&AvroLiteral::Long(u32::MAX as i64))
@@ -4842,13 +4795,13 @@ mod tests {
 
     #[test]
     fn test_default_append_int32_and_int64_from_int_and_long() {
-        let mut d_i32 = Decoder::Int32(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_i32 = Decoder::Int32(Vec::new());
         d_i32.append_default(&AvroLiteral::Int(42)).unwrap();
         let arr = d_i32.flush(None).unwrap();
         let a = arr.as_any().downcast_ref::<Int32Array>().unwrap();
         assert_eq!(a.len(), 1);
         assert_eq!(a.value(0), 42);
-        let mut d_i64 = Decoder::Int64(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_i64 = Decoder::Int64(Vec::new());
         d_i64.append_default(&AvroLiteral::Int(5)).unwrap();
         d_i64.append_default(&AvroLiteral::Long(7)).unwrap();
         let arr64 = d_i64.flush(None).unwrap();
@@ -4860,12 +4813,12 @@ mod tests {
 
     #[test]
     fn test_default_append_floats_and_doubles() {
-        let mut d_f32 = Decoder::Float32(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_f32 = Decoder::Float32(Vec::new());
         d_f32.append_default(&AvroLiteral::Float(1.5)).unwrap();
         let arr32 = d_f32.flush(None).unwrap();
         let a = arr32.as_any().downcast_ref::<Float32Array>().unwrap();
         assert_eq!(a.value(0), 1.5);
-        let mut d_f64 = Decoder::Float64(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_f64 = Decoder::Float64(Vec::new());
         d_f64.append_default(&AvroLiteral::Double(2.25)).unwrap();
         let arr64 = d_f64.flush(None).unwrap();
         let b = arr64.as_any().downcast_ref::<Float64Array>().unwrap();
@@ -4874,30 +4827,21 @@ mod tests {
 
     #[test]
     fn test_default_append_string_and_bytes() {
-        let mut d_str = Decoder::String(
-            OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-            Vec::with_capacity(DEFAULT_CAPACITY),
-        );
+        let mut d_str = Decoder::String(OffsetBufferBuilder::new(0), Vec::new());
         d_str
             .append_default(&AvroLiteral::String("hi".into()))
             .unwrap();
         let s_arr = d_str.flush(None).unwrap();
         let arr = s_arr.as_any().downcast_ref::<StringArray>().unwrap();
         assert_eq!(arr.value(0), "hi");
-        let mut d_bytes = Decoder::Binary(
-            OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-            Vec::with_capacity(DEFAULT_CAPACITY),
-        );
+        let mut d_bytes = Decoder::Binary(OffsetBufferBuilder::new(0), Vec::new());
         d_bytes
             .append_default(&AvroLiteral::Bytes(vec![1, 2, 3]))
             .unwrap();
         let b_arr = d_bytes.flush(None).unwrap();
         let barr = b_arr.as_any().downcast_ref::<BinaryArray>().unwrap();
         assert_eq!(barr.value(0), &[1, 2, 3]);
-        let mut d_str_err = Decoder::String(
-            OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-            Vec::with_capacity(DEFAULT_CAPACITY),
-        );
+        let mut d_str_err = Decoder::String(OffsetBufferBuilder::new(0), Vec::new());
         let err = d_str_err
             .append_default(&AvroLiteral::Bytes(vec![0x61, 0x62]))
             .unwrap_err();
@@ -4950,7 +4894,7 @@ mod tests {
 
     #[test]
     fn test_default_append_nullable_int32_null_and_value() {
-        let inner = Decoder::Int32(Vec::with_capacity(DEFAULT_CAPACITY));
+        let inner = Decoder::Int32(Vec::new());
         let mut dec = Decoder::Nullable(NullableDecoder::new(
             NullablePlan::ReadTag {
                 nullability: Nullability::NullFirst,
@@ -5028,7 +4972,7 @@ mod tests {
     #[test]
     fn test_default_append_enum_by_symbol() {
         let symbols: Arc<[String]> = vec!["A".into(), "B".into(), "C".into()].into();
-        let mut d = Decoder::Enum(Vec::with_capacity(DEFAULT_CAPACITY), symbols.clone(), None);
+        let mut d = Decoder::Enum(Vec::new(), symbols.clone(), None);
         d.append_default(&AvroLiteral::Enum("B".into())).unwrap();
         let arr = d.flush(None).unwrap();
         let dict = arr
@@ -5048,7 +4992,7 @@ mod tests {
 
     #[test]
     fn test_default_append_uuid_and_type_error() {
-        let mut d = Decoder::Uuid(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d = Decoder::Uuid(Vec::new());
         let uuid_str = "123e4567-e89b-12d3-a456-426614174000";
         d.append_default(&AvroLiteral::String(uuid_str.into()))
             .unwrap();
@@ -5059,7 +5003,7 @@ mod tests {
             .unwrap();
         assert_eq!(arr.value_length(), 16);
         assert_eq!(arr.len(), 1);
-        let mut d2 = Decoder::Uuid(Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d2 = Decoder::Uuid(Vec::new());
         let err = d2
             .append_default(&AvroLiteral::Bytes(vec![0u8; 16]))
             .unwrap_err();
@@ -5071,7 +5015,7 @@ mod tests {
 
     #[test]
     fn test_default_append_fixed_and_length_mismatch() {
-        let mut d = Decoder::Fixed(4, Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d = Decoder::Fixed(4, Vec::new());
         d.append_default(&AvroLiteral::Bytes(vec![1, 2, 3, 4]))
             .unwrap();
         let arr_ref = d.flush(None).unwrap();
@@ -5081,7 +5025,7 @@ mod tests {
             .unwrap();
         assert_eq!(arr.value_length(), 4);
         assert_eq!(arr.value(0), &[1, 2, 3, 4]);
-        let mut d_err = Decoder::Fixed(4, Vec::with_capacity(DEFAULT_CAPACITY));
+        let mut d_err = Decoder::Fixed(4, Vec::new());
         let err = d_err
             .append_default(&AvroLiteral::Bytes(vec![1, 2, 3]))
             .unwrap_err();
@@ -5217,17 +5161,14 @@ mod tests {
                 nullability: Nullability::NullSecond,
                 resolution: ResolutionPlan::Promotion(Promotion::Direct),
             },
-            Decoder::Int32(Vec::with_capacity(DEFAULT_CAPACITY)),
+            Decoder::Int32(Vec::new()),
         ));
         let enc_b = Decoder::Nullable(NullableDecoder::new(
             NullablePlan::ReadTag {
                 nullability: Nullability::NullSecond,
                 resolution: ResolutionPlan::Promotion(Promotion::Direct),
             },
-            Decoder::String(
-                OffsetBufferBuilder::new(DEFAULT_CAPACITY),
-                Vec::with_capacity(DEFAULT_CAPACITY),
-            ),
+            Decoder::String(OffsetBufferBuilder::new(0), Vec::new()),
         ));
         encoders.push(enc_a);
         encoders.push(enc_b);
@@ -5552,7 +5493,7 @@ mod tests {
     #[test]
     fn test_run_end_encoded_decode_with_promotion_int_to_double_via_nullable_from_single() {
         use arrow_array::RunArray;
-        let inner_values = Decoder::Float64(Vec::with_capacity(DEFAULT_CAPACITY));
+        let inner_values = Decoder::Float64(Vec::new());
         let ree = Decoder::RunEndEncoded(
             8, /* bytes => Int64 run-ends */
             0,
