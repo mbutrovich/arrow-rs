@@ -382,22 +382,37 @@ macro_rules! signed_mul_overflowing {
         let product = <$wide>::from($l) * <$wide>::from($r);
         (product as $t, <$wide>::from(product as $t) != product)
     }};
-    // Widened to `i128`, an `i64` multiply stays a scalar `imul` on x86-64, and
-    // LLVM packs each row's overflow flag into vector registers around it,
-    // which made the loop slower than the checked kernel with
-    // `-C target-cpu=x86-64-v3`.
     ($l:expr, $r:expr, $t:ty) => {
-        $l.overflowing_mul($r)
+        overflowing_mul_64($l, $r)
     };
+}
+
+/// The wrapping product of two 64-bit integers and whether it overflowed.
+///
+/// With AVX2, LLVM 23 vectorizes a loop over `overflowing_mul` or over a multiply widened to 128
+/// bits, but there is no 64-bit vector multiply that gives the overflow. It multiplies one row at
+/// a time and packs each product and flag into vector registers, which costs more than the
+/// multiply. The call for a row that overflows keeps the loop scalar.
+#[inline]
+fn overflowing_mul_64<T: ArrowNativeTypeOp + CheckedMul>(l: T, r: T) -> (T, bool) {
+    match l.checked_mul(&r) {
+        Some(product) => (product, false),
+        None => (mul_wrapping_cold(l, r), true),
+    }
+}
+
+/// [`ArrowNativeTypeOp::mul_wrapping`] out of line, for [`overflowing_mul_64`]
+#[cold]
+#[inline(never)]
+fn mul_wrapping_cold<T: ArrowNativeTypeOp>(l: T, r: T) -> T {
+    l.mul_wrapping(r)
 }
 
 signed_overflowing_op!(i8 => i16, i16 => i32, i32 => i64, i64);
 
 macro_rules! unsigned_overflowing_op {
-    ($($t:ty),*) => {$(
+    ($($t:ty => $mul:path),*) => {$(
         // LLVM vectorizes the unsigned `overflowing_add` and `overflowing_sub`.
-        // It folds a widening unsigned multiply back into `llvm.umul.with.overflow`,
-        // which it doesn't vectorize, so `mul` stays scalar either way.
         impl OverflowingOp for $t {
             #[inline]
             fn add_overflowing(self, rhs: Self) -> (Self, bool) {
@@ -411,13 +426,18 @@ macro_rules! unsigned_overflowing_op {
 
             #[inline]
             fn mul_overflowing(self, rhs: Self) -> (Self, bool) {
-                self.overflowing_mul(rhs)
+                $mul(self, rhs)
             }
         }
     )*};
 }
 
-unsigned_overflowing_op!(u8, u16, u32, u64);
+unsigned_overflowing_op!(
+    u8 => u8::overflowing_mul,
+    u16 => u16::overflowing_mul,
+    u32 => u32::overflowing_mul,
+    u64 => overflowing_mul_64
+);
 
 /// Applies `op` to every slot of `l` and `r`, including null slots, without
 /// branching on overflow.
